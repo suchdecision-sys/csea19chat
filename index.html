@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSEA Chapter 19 — Contract Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue: #00326b; --blue-mid: #3164a0; --blue-light: #0061A4;
+      --yellow: #ffca38; --gold: #eeb125;
+      --pale-blue: #eef5fb; --text: #222222; --muted: #53575A;
+      --gray-light: #e6e6e6; --white: #ffffff;
+      --shadow: 0 4px 20px rgba(0,50,107,0.15); --r: 12px;
+    }
+    html, body { height: 100%; }
+    body { font-family:'Open Sans',sans-serif; background:var(--pale-blue); color:var(--text); display:flex; flex-direction:column; min-height:100vh; }
+
+    /* ── Header ── */
+    .app-header { background:linear-gradient(135deg,var(--blue) 0%,var(--blue-light) 100%); color:var(--white); padding:0.75rem 1.25rem; display:flex; align-items:center; gap:0.75rem; box-shadow:0 2px 12px rgba(0,0,0,0.2); flex-shrink:0; min-height:64px; }
+    .header-logo { width:46px; height:46px; flex-shrink:0; }
+    .header-logo img { width:100%; height:100%; object-fit:contain; }
+    .header-text { flex:1; min-width:0; }
+    .header-text h1 { font-size:1rem; font-weight:800; line-height:1.2; }
+    .header-text p { font-size:0.72rem; opacity:0.8; margin-top:1px; }
+    .header-right { display:flex; align-items:center; gap:0.5rem; flex-shrink:0; }
+    .status-badge { background:rgba(255,202,56,0.2); border:1px solid var(--yellow); color:var(--yellow); font-size:0.68rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:20px; display:flex; align-items:center; gap:0.3rem; }
+    .status-badge::before { content:''; width:5px; height:5px; border-radius:50%; background:var(--yellow); animation:pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .admin-btn { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.3); color:var(--white); font-size:0.7rem; padding:0.25rem 0.65rem; border-radius:6px; cursor:pointer; font-family:'Open Sans',sans-serif; transition:background 0.2s; }
+    .admin-btn:hover { background:rgba(255,255,255,0.2); }
+
+    /* ── Screens ── */
+    #loading-screen { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    #no-contract-screen { flex:1; display:none; flex-direction:column; align-items:center; justify-content:center; padding:2rem; }
+    #chat-screen { flex:1; display:none; flex-direction:column; min-height:0; }
+
+    .spinner { width:40px; height:40px; border:3px solid var(--gray-light); border-top-color:var(--blue); border-radius:50%; animation:spin 0.8s linear infinite; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .loading-text { color:var(--muted); font-size:0.9rem; margin-top:1rem; }
+
+    .no-contract-card { background:var(--white); border-radius:16px; padding:2.5rem 2rem; max-width:440px; width:100%; text-align:center; box-shadow:var(--shadow); animation:fadeIn 0.4s ease; }
+    .nc-icon { font-size:3rem; margin-bottom:1rem; }
+    .no-contract-card h2 { font-size:1.3rem; color:var(--blue); font-weight:800; margin-bottom:0.5rem; }
+    .no-contract-card p { color:var(--muted); font-size:0.88rem; line-height:1.6; margin-bottom:1rem; }
+    .nc-admin-link { color:var(--blue-mid); font-size:0.82rem; cursor:pointer; text-decoration:underline; }
+
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── Chat ── */
+    .messages-area { flex:1; overflow-y:auto; padding:1.25rem; display:flex; flex-direction:column; gap:0.9rem; scroll-behavior:smooth; min-height:0; }
+    .welcome-state { text-align:center; max-width:520px; margin:1.5rem auto; animation:fadeIn 0.5s ease; }
+    .welcome-logo { width:80px; height:80px; margin:0 auto 1rem; }
+    .welcome-logo img { width:100%; height:100%; object-fit:contain; }
+    .welcome-state h2 { font-size:1.3rem; font-weight:800; color:var(--blue); margin-bottom:0.4rem; }
+    .welcome-state p { color:var(--muted); font-size:0.88rem; line-height:1.6; margin-bottom:1.25rem; }
+    .chips-label { font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin-bottom:0.6rem; }
+    .chips { display:flex; flex-wrap:wrap; gap:0.45rem; justify-content:center; }
+    .chip { background:var(--white); border:1.5px solid #c5d6e8; border-radius:50px; padding:0.45rem 0.9rem; font-size:0.8rem; font-weight:600; color:var(--blue); cursor:pointer; transition:all 0.2s; font-family:'Open Sans',sans-serif; box-shadow:0 1px 6px rgba(0,50,107,0.08); }
+    .chip:hover { background:var(--blue); color:var(--white); border-color:var(--blue); transform:translateY(-1px); }
+
+    .message { display:flex; gap:0.65rem; animation:fadeIn 0.3s ease; max-width:720px; width:100%; }
+    .message.user { align-self:flex-end; flex-direction:row-reverse; }
+    .message.assistant { align-self:flex-start; }
+    .msg-avatar { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; overflow:hidden; }
+    .message.user .msg-avatar { background:var(--blue); }
+    .message.assistant .msg-avatar { background:var(--yellow); padding:4px; }
+    .message.assistant .msg-avatar img { width:100%; height:100%; object-fit:contain; }
+    .msg-bubble { background:var(--white); border-radius:var(--r); padding:0.8rem 1rem; font-size:0.875rem; line-height:1.65; box-shadow:0 2px 8px rgba(0,50,107,0.08); max-width:500px; }
+    .message.user .msg-bubble { background:var(--blue); color:var(--white); border-radius:var(--r) var(--r) 4px var(--r); }
+    .message.assistant .msg-bubble { border-radius:var(--r) var(--r) var(--r) 4px; }
+    .citation { display:inline-block; background:#ddeeff; color:var(--blue); font-size:0.73rem; font-weight:700; padding:0.1rem 0.4rem; border-radius:4px; border:1px solid #b0cde8; margin:0 1px; white-space:nowrap; }
+    .msg-bubble p { margin:0.25rem 0; }
+    .msg-bubble ul, .msg-bubble ol { padding-left:1.2rem; margin:0.3rem 0; }
+    .msg-bubble li { margin:0.2rem 0; }
+    .msg-bubble strong { font-weight:700; }
+
+    .typing-indicator { display:flex; align-items:center; gap:5px; padding:0.8rem 1rem; background:var(--white); border-radius:var(--r) var(--r) var(--r) 4px; box-shadow:0 2px 8px rgba(0,50,107,0.08); width:fit-content; }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--blue-mid); animation:bounce 1.2s infinite; }
+    .dot:nth-child(2){animation-delay:0.2s} .dot:nth-child(3){animation-delay:0.4s}
+    @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-7px)} }
+
+    .input-area { background:var(--white); border-top:1px solid var(--gray-light); padding:0.9rem 1.25rem; flex-shrink:0; }
+    .input-row { display:flex; gap:0.6rem; align-items:flex-end; max-width:720px; margin:0 auto; }
+    #user-input { flex:1; border:1.5px solid #c5d6e8; border-radius:10px; padding:0.7rem 0.9rem; font-size:0.875rem; font-family:'Open Sans',sans-serif; resize:none; min-height:44px; max-height:130px; line-height:1.5; transition:border-color 0.2s; background:var(--pale-blue); color:var(--text); }
+    #user-input:focus { outline:none; border-color:var(--blue-mid); background:var(--white); }
+    #user-input::placeholder { color:#9aabb8; }
+    .send-btn { width:44px; height:44px; border-radius:10px; border:none; background:var(--blue); color:var(--white); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; flex-shrink:0; }
+    .send-btn:hover:not(:disabled) { background:var(--blue-mid); transform:scale(1.05); }
+    .send-btn:disabled { background:var(--gray-light); cursor:not-allowed; }
+    .input-note { text-align:center; font-size:0.7rem; color:#9aabb8; margin-top:0.4rem; }
+    .error-msg { background:#fff0f0; border:1px solid #f5c2c2; color:#c0392b; padding:0.7rem 0.9rem; border-radius:10px; font-size:0.83rem; }
+    .messages-area::-webkit-scrollbar{width:4px} .messages-area::-webkit-scrollbar-track{background:transparent} .messages-area::-webkit-scrollbar-thumb{background:#c5d6e8;border-radius:2px}
+
+    /* ── Modal ── */
+    .modal-overlay { position:fixed; inset:0; background:rgba(0,20,60,0.55); backdrop-filter:blur(3px); z-index:100; display:none; align-items:center; justify-content:center; padding:1rem; }
+    .modal-overlay.open { display:flex; }
+    .modal { background:var(--white); border-radius:16px; padding:2rem; max-width:480px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,0.3); animation:fadeIn 0.3s ease; max-height:90vh; overflow-y:auto; }
+    .modal-header { display:flex; align-items:center; gap:0.6rem; margin-bottom:1.25rem; }
+    .modal-header h2 { font-size:1.1rem; font-weight:800; color:var(--blue); }
+    .close-btn { margin-left:auto; background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--muted); line-height:1; padding:0; }
+    .modal-section { margin-bottom:1.25rem; }
+    .modal-section label { display:block; font-size:0.78rem; font-weight:700; color:var(--blue); margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:0.05em; }
+    .modal-input { width:100%; border:1.5px solid var(--gray-light); border-radius:8px; padding:0.65rem 0.85rem; font-size:0.875rem; font-family:'Open Sans',sans-serif; transition:border-color 0.2s; color:var(--text); }
+    .modal-input:focus { outline:none; border-color:var(--blue-mid); }
+    .modal-btn { background:var(--blue); color:var(--white); border:none; border-radius:8px; padding:0.7rem 1.5rem; font-size:0.875rem; font-weight:700; font-family:'Open Sans',sans-serif; cursor:pointer; width:100%; transition:all 0.2s; box-shadow:0 3px 12px rgba(0,50,107,0.25); }
+    .modal-btn:hover { background:var(--blue-mid); }
+    .modal-btn.danger { background:#c0392b; }
+    .modal-btn.danger:hover { background:#a93226; }
+    .modal-btn.secondary { background:var(--gray-light); color:var(--text); box-shadow:none; margin-top:0.5rem; }
+    .modal-btn.secondary:hover { background:#d5d5d5; }
+    .contract-info { background:var(--pale-blue); border:1px solid #c5d6e8; border-radius:8px; padding:0.75rem 1rem; font-size:0.82rem; }
+    .contract-info strong { color:var(--blue); display:block; margin-bottom:0.2rem; word-break:break-all; }
+    .contract-info p { color:var(--muted); font-size:0.75rem; }
+    .drop-zone { border:2px dashed #c5d6e8; border-radius:10px; padding:1.75rem 1rem; text-align:center; cursor:pointer; transition:all 0.2s; background:var(--pale-blue); }
+    .drop-zone:hover, .drop-zone.drag { border-color:var(--blue-mid); background:#ddeeff; }
+    .drop-zone p { font-size:0.83rem; color:var(--muted); margin-top:0.5rem; line-height:1.5; }
+    .drop-zone strong { color:var(--blue); }
+    .msg-box { padding:0.6rem 0.8rem; border-radius:7px; font-size:0.8rem; margin-bottom:0.75rem; display:none; }
+    .msg-box.error { background:#fff0f0; border:1px solid #f5c2c2; color:#c0392b; }
+    .msg-box.success { background:#f0fff4; border:1px solid #b2dfc0; color:#27ae60; }
+    .msg-box.warn { background:#fff8e1; border:1px solid var(--gold); color:#7a5800; }
+    .progress-bar { background:var(--gray-light); border-radius:4px; height:6px; margin-top:0.75rem; overflow:hidden; display:none; }
+    .progress-fill { height:100%; background:var(--blue); border-radius:4px; transition:width 0.3s; width:0; }
+    #file-input-admin { display:none; }
+    .divider { border:none; border-top:1px solid var(--gray-light); margin:1rem 0; }
+    .key-note { background:var(--pale-blue); border:1px solid #c5d6e8; border-radius:8px; padding:0.75rem 1rem; font-size:0.78rem; color:var(--muted); margin-bottom:1rem; line-height:1.5; }
+    .key-note strong { color:var(--blue); }
+    .key-note code { background:#ddeeff; color:var(--blue); padding:0.1rem 0.35rem; border-radius:4px; font-size:0.78rem; }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<div class="app-header">
+  <div class="header-logo">
+    <img id="hlogo" src="" alt="CSEA Shield">
+  </div>
+  <div class="header-text">
+    <h1>CSEA Chapter 19 — Torrance</h1>
+    <p>Contract Assistant · AFL-CIO</p>
+  </div>
+  <div class="header-right">
+    <div class="status-badge" id="status-badge" style="display:none">Contract Active</div>
+    <button class="admin-btn" onclick="openAdmin()">⚙ Admin</button>
+  </div>
+</div>
+
+<!-- ══ LOADING ══ -->
+<div id="loading-screen">
+  <div class="spinner"></div>
+  <p class="loading-text" id="loading-text">Initializing…</p>
+</div>
+
+<!-- ══ NO CONTRACT ══ -->
+<div id="no-contract-screen">
+  <div class="no-contract-card">
+    <div class="nc-icon">📋</div>
+    <h2>Contract Not Yet Loaded</h2>
+    <p>Your union contract assistant is almost ready. An admin needs to upload the collective bargaining agreement before members can use this tool. Please check back shortly or contact your union representative.</p>
+    <p><span class="nc-admin-link" onclick="openAdmin()">Admin? Click here to upload the contract.</span></p>
+  </div>
+</div>
+
+<!-- ══ CHAT ══ -->
+<div id="chat-screen">
+  <div class="messages-area" id="messages-area"></div>
+  <div class="input-area">
+    <div class="input-row">
+      <textarea id="user-input" placeholder="Ask a question about your contract…" rows="1"></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendMessage()" title="Send">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <p class="input-note">For specific situations, always follow up with your CSEA union representative. · "To improve the lives of our members, students and community."</p>
+  </div>
+</div>
+
+<!-- ══ ADMIN MODAL ══ -->
+<div class="modal-overlay" id="admin-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <img id="mlogo" src="" alt="CSEA" style="width:28px;height:28px;object-fit:contain">
+      <h2>Admin Panel</h2>
+      <button class="close-btn" onclick="closeAdmin()">×</button>
+    </div>
+
+    <!-- Auth -->
+    <div id="admin-auth">
+      <div class="modal-section">
+        <label>Admin Password</label>
+        <input type="password" class="modal-input" id="admin-pw" placeholder="Enter admin password…"
+               onkeydown="if(event.key==='Enter') verifyAdmin()">
+      </div>
+      <div class="msg-box error" id="pw-error">Incorrect password. Please try again.</div>
+      <button class="modal-btn" onclick="verifyAdmin()">Unlock Admin Panel</button>
+    </div>
+
+    <!-- Admin content -->
+    <div id="admin-content" style="display:none">
+
+      <!-- API Key section -->
+      <div class="modal-section" id="api-key-section">
+        <label>Anthropic API Key</label>
+        <div class="key-note">
+          This app calls the Claude AI directly from your members' browsers. Each visit uses your API key.
+          Enter it once — it's saved locally in the browser and never sent anywhere except Anthropic's servers.
+          <br><br>Get a key at <strong>console.anthropic.com</strong>. Usage is billed per message (~$0.01–$0.05 per conversation).
+        </div>
+        <input type="password" class="modal-input" id="api-key-input" placeholder="sk-ant-…">
+        <button class="modal-btn" style="margin-top:0.6rem" onclick="saveApiKey()">Save API Key</button>
+        <div class="msg-box success" id="api-key-saved" style="margin-top:0.5rem">✅ API key saved to this browser.</div>
+      </div>
+
+      <hr class="divider">
+
+      <!-- Contract section -->
+      <div class="modal-section" id="current-contract-section" style="display:none">
+        <label>Currently Loaded Contract</label>
+        <div class="contract-info">
+          <strong id="current-contract-name">—</strong>
+          <p id="current-contract-date">Uploaded: —</p>
+        </div>
+        <div style="margin-top:0.6rem">
+          <button class="modal-btn danger" onclick="removeContract()" style="font-size:0.8rem;padding:0.5rem 1rem">🗑 Remove Contract</button>
+        </div>
+      </div>
+
+      <hr class="divider" id="upload-divider" style="display:none">
+
+      <div class="modal-section">
+        <label>Upload Contract PDF</label>
+        <div class="msg-box error" id="upload-error"></div>
+        <div class="msg-box success" id="upload-success"></div>
+        <div class="msg-box warn" id="upload-warn"></div>
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input-admin').click()">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9aabb8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/>
+          </svg>
+          <p><strong>Drag & drop your contract PDF</strong><br>or click to browse · Max ~4MB</p>
+        </div>
+        <div class="progress-bar" id="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <input type="file" id="file-input-admin" accept=".pdf">
+      </div>
+
+      <button class="modal-btn secondary" onclick="closeAdmin()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  CONFIG — change these two values before deploying
+// ══════════════════════════════════════════════
+const ADMIN_PASSWORD = "csea19admin"; // ← Change this!
+const STORAGE_KEY    = "csea19_contract_v1";
+const APIKEY_KEY     = "csea19_apikey";
+
+// ══════════════════════════════════════════════
+//  LOGO (CSEA shield, embedded)
+// ══════════════════════════════════════════════
+const LOGO = "data:image/png;base64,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";
+
+// ── Set logos ──
+document.querySelectorAll('#hlogo,#mlogo').forEach(el => el.src = LOGO);
+
+// ── State ──
+let contractData   = null;
+let convHistory    = [];
+let isLoading      = false;
+let adminAuthed    = false;
+let apiKey         = "";
+
+const SYSTEM_PROMPT = `You are a friendly, knowledgeable assistant helping members of CSEA Chapter 19 (California School Employees Association, Torrance) understand their collective bargaining agreement.
+
+Guidelines:
+- Be warm and approachable — like a helpful union steward talking with a coworker
+- ALWAYS cite the specific Article and Section using this format: [Article X, Section Y] or [Article X]
+- Base answers ONLY on the provided contract document
+- If information isn't in the contract, say so honestly and suggest they contact their CSEA rep or steward
+- Use bullet points for multi-part answers; keep language clear and plain
+- For complex personal situations, remind members to consult their union representative
+- Never provide legal advice
+
+CSEA's mission: "To improve the lives of our members, students and community."`;
+
+// ── Storage helpers (localStorage — works cross-visit in any browser) ──
+function lsGet(key) {
+  try { return localStorage.getItem(key); }
+  catch(e) { return null; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, val); return true; }
+  catch(e) { return false; }
+}
+function lsDel(key) {
+  try { localStorage.removeItem(key); } catch(e) {}
+}
+
+// ── Init ──
+window.addEventListener('load', () => {
+  document.getElementById('loading-text').textContent = 'Loading saved contract…';
+
+  // Load API key
+  apiKey = lsGet(APIKEY_KEY) || "";
+  if (apiKey) document.getElementById('api-key-input').value = apiKey;
+
+  // Load contract
+  const saved = lsGet(STORAGE_KEY);
+  if (saved) {
+    try { contractData = JSON.parse(saved); } catch(e) { contractData = null; }
+  }
+
+  document.getElementById('loading-screen').style.display = 'none';
+  if (contractData) {
+    document.getElementById('status-badge').style.display = 'flex';
+    showChat();
+  } else {
+    document.getElementById('no-contract-screen').style.display = 'flex';
+  }
+});
+
+function showChat() {
+  document.getElementById('chat-screen').style.display = 'flex';
+  renderWelcome();
+}
+
+function renderWelcome() {
+  const chips = [
+    "What are my sick leave benefits?",
+    "How does the grievance process work?",
+    "What is my salary schedule?",
+    "What are my rights if I'm disciplined?",
+    "How many personal days am I entitled to?",
+    "What does the contract say about layoffs?",
+    "What is the health benefits policy?",
+    "How are work hours and overtime handled?"
+  ];
+  document.getElementById('messages-area').innerHTML = `
+    <div class="welcome-state" id="welcome-state">
+      <div class="welcome-logo"><img src="${LOGO}" alt="CSEA"></div>
+      <h2>Welcome, CSEA Chapter 19 Member!</h2>
+      <p>Ask me anything about your collective bargaining agreement. I'll give you a clear, friendly answer and always cite the exact Article and Section.</p>
+      <div class="chips-label">Common Questions</div>
+      <div class="chips">${chips.map(c=>`<button class="chip" onclick="askChip(this)">${c}</button>`).join('')}</div>
+    </div>`;
+}
+
+// ── Admin ──
+function openAdmin() {
+  document.getElementById('admin-modal').classList.add('open');
+  document.getElementById('pw-error').style.display = 'none';
+  document.getElementById('admin-pw').value = '';
+  if (adminAuthed) showAdminContent();
+}
+function closeAdmin() { document.getElementById('admin-modal').classList.remove('open'); }
+document.getElementById('admin-modal').addEventListener('click', e => { if(e.target.id==='admin-modal') closeAdmin(); });
+
+function verifyAdmin() {
+  if (document.getElementById('admin-pw').value === ADMIN_PASSWORD) {
+    adminAuthed = true; showAdminContent();
+  } else { document.getElementById('pw-error').style.display = 'block'; }
+}
+
+function showAdminContent() {
+  document.getElementById('admin-auth').style.display = 'none';
+  document.getElementById('admin-content').style.display = 'block';
+  refreshContractInfo();
+}
+
+function refreshContractInfo() {
+  const sec = document.getElementById('current-contract-section');
+  const div = document.getElementById('upload-divider');
+  if (contractData) {
+    document.getElementById('current-contract-name').textContent = contractData.filename;
+    document.getElementById('current-contract-date').textContent = 'Uploaded: ' + contractData.uploadDate;
+    sec.style.display = 'block'; div.style.display = 'block';
+  } else { sec.style.display = 'none'; div.style.display = 'none'; }
+}
+
+function saveApiKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val) return;
+  apiKey = val;
+  lsSet(APIKEY_KEY, val);
+  const saved = document.getElementById('api-key-saved');
+  saved.style.display = 'block';
+  setTimeout(() => saved.style.display = 'none', 3000);
+}
+
+async function removeContract() {
+  if (!confirm('Remove the current contract? Members will see the "not loaded" screen.')) return;
+  lsDel(STORAGE_KEY);
+  contractData = null; convHistory = [];
+  document.getElementById('status-badge').style.display = 'none';
+  document.getElementById('chat-screen').style.display = 'none';
+  document.getElementById('no-contract-screen').style.display = 'flex';
+  refreshContractInfo();
+}
+
+// ── File upload ──
+const dz = document.getElementById('drop-zone');
+const fi = document.getElementById('file-input-admin');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); const f=e.dataTransfer.files[0]; if(f&&f.type==='application/pdf') processUpload(f); else showMsg('error','Please upload a PDF file.'); });
+fi.addEventListener('change', e => { if(e.target.files[0]) processUpload(e.target.files[0]); fi.value=''; });
+
+function processUpload(file) {
+  hideAllMsgs();
+  const bar = document.getElementById('progress-bar');
+  const fill = document.getElementById('progress-fill');
+  bar.style.display = 'block'; fill.style.width = '20%';
+
+  // Warn if large
+  if (file.size > 4 * 1024 * 1024) {
+    showMsg('warn', '⚠️ This PDF is over 4MB. If saving fails, try compressing it at smallpdf.com first.');
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    fill.style.width = '65%';
+    const b64 = e.target.result.split(',')[1];
+    const data = { base64: b64, filename: file.name, uploadDate: new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'}) };
+
+    const saved = lsSet(STORAGE_KEY, JSON.stringify(data));
+    fill.style.width = '100%';
+    setTimeout(() => { bar.style.display='none'; fill.style.width='0'; }, 500);
+
+    if (!saved) {
+      showMsg('error', '❌ Could not save — the PDF may be too large for browser storage. Try compressing it first.');
+      return;
+    }
+
+    contractData = data; convHistory = [];
+    refreshContractInfo();
+    showMsg('success', '✅ Contract saved! Members can now visit and start chatting immediately.');
+    document.getElementById('no-contract-screen').style.display = 'none';
+    document.getElementById('status-badge').style.display = 'flex';
+    showChat();
+  };
+  reader.readAsDataURL(file);
+}
+
+function showMsg(type, msg) {
+  hideAllMsgs();
+  const el = document.getElementById('upload-' + type);
+  el.textContent = msg; el.style.display = 'block';
+}
+function hideAllMsgs() {
+  ['upload-error','upload-success','upload-warn'].forEach(id => document.getElementById(id).style.display='none');
+}
+
+// ── Chat ──
+function askChip(btn) { document.getElementById('user-input').value = btn.textContent; sendMessage(); }
+
+const ui = document.getElementById('user-input');
+ui.addEventListener('input', () => { ui.style.height='auto'; ui.style.height=Math.min(ui.scrollHeight,130)+'px'; });
+ui.addEventListener('keydown', e => { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} });
+
+async function sendMessage() {
+  const text = ui.value.trim();
+  if (!text || isLoading || !contractData) return;
+
+  if (!apiKey) {
+    alert('No API key set. Please open the Admin Panel (⚙ Admin) and enter your Anthropic API key.');
+    return;
+  }
+
+  const ws = document.getElementById('welcome-state');
+  if (ws) ws.remove();
+  isLoading = true; ui.value = ''; ui.style.height = 'auto';
+  document.getElementById('send-btn').disabled = true;
+  appendMsg('user', text);
+
+  const msgContent = convHistory.length === 0
+    ? [{type:'document', source:{type:'base64', media_type:'application/pdf', data:contractData.base64}}, {type:'text', text}]
+    : text;
+  convHistory.push({ role:'user', content: msgContent });
+
+  const typing = appendTyping();
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-api-access': 'true' },
+      body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1000, system:SYSTEM_PROMPT, messages:convHistory })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || `API error ${res.status}`);
+    const reply = data.content.map(b => b.text||'').join('');
+    convHistory.push({ role:'assistant', content:reply });
+    typing.remove(); appendMsg('assistant', reply);
+  } catch(err) {
+    typing.remove();
+    const e = document.createElement('div'); e.className='error-msg';
+    e.textContent = 'Something went wrong: ' + err.message;
+    document.getElementById('messages-area').appendChild(e);
+    convHistory.pop();
+  }
+  isLoading = false; document.getElementById('send-btn').disabled = false; ui.focus();
+}
+
+function appendMsg(role, text) {
+  const area = document.getElementById('messages-area');
+  const wrap = document.createElement('div'); wrap.className='message '+role;
+  const av = document.createElement('div'); av.className='msg-avatar';
+  if (role==='user') {
+    av.style.background='var(--blue)';
+    av.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+  } else {
+    av.style.cssText='background:var(--yellow);padding:4px';
+    const img=document.createElement('img'); img.src=LOGO; img.style.cssText='width:100%;height:100%;object-fit:contain'; av.appendChild(img);
+  }
+  const bubble=document.createElement('div'); bubble.className='msg-bubble'; bubble.innerHTML=fmt(text);
+  wrap.appendChild(av); wrap.appendChild(bubble); area.appendChild(wrap); area.scrollTop=area.scrollHeight;
+}
+
+function appendTyping() {
+  const area=document.getElementById('messages-area');
+  const wrap=document.createElement('div'); wrap.className='message assistant';
+  const av=document.createElement('div'); av.className='msg-avatar'; av.style.cssText='background:var(--yellow);padding:4px';
+  const img=document.createElement('img'); img.src=LOGO; img.style.cssText='width:100%;height:100%;object-fit:contain'; av.appendChild(img);
+  const ind=document.createElement('div'); ind.className='typing-indicator';
+  ind.innerHTML='<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  wrap.appendChild(av); wrap.appendChild(ind); area.appendChild(wrap); area.scrollTop=area.scrollHeight;
+  return wrap;
+}
+
+function fmt(text) {
+  let s = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  s = s.replace(/\[(Article[^\]]+)\]/gi,'<span class="citation">$1</span>');
+  s = s.replace(/\[(Section[^\]]+)\]/gi,'<span class="citation">$1</span>');
+  s = s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  s = s.split(/\n\n+/).map(p => {
+    p = p.replace(/^[•\-\*]\s(.+)$/gm,'<li>$1</li>');
+    return p.includes('<li>') ? '<ul>'+p+'</ul>' : '<p>'+p.replace(/\n/g,'<br>')+'</p>';
+  }).join('');
+  return s;
+}
+</script>
+</body>
+</html>
